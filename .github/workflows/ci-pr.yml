@@ -338,18 +338,22 @@ jobs:
           cargo clippy --manifest-path apps/windows-agent/Cargo.toml --all-targets -- -D warnings
           cargo test --manifest-path apps/windows-agent/Cargo.toml
 
+      - name: Install cargo-audit and cargo-deny
+        if: steps.check.outputs.exists == 'true'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-audit,cargo-deny
+
       - name: Security audit (cargo-audit)
         if: steps.check.outputs.exists == 'true'
-        uses: rustsec/audit-check@v2
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          cargo-lock-path: apps/windows-agent/Cargo.lock
+        shell: pwsh
+        run: cargo audit --file apps/windows-agent/Cargo.lock
 
       - name: License and advisory policy (cargo-deny)
         if: steps.check.outputs.exists == 'true'
-        uses: EmbarkStudios/cargo-deny-action@v2
-        with:
-          manifest-path: apps/windows-agent/Cargo.toml
+        shell: pwsh
+        # Phase 1 adds apps/windows-agent/deny.toml alongside Cargo.toml.
+        run: cargo deny --manifest-path apps/windows-agent/Cargo.toml check
 
   docker-security:
     name: Docker & Trivy Security
