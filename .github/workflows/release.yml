@@ -16,7 +16,7 @@ jobs:
       built: ${{ steps.check.outputs.exists }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check if Rust agent is scaffolded
         id: check
@@ -53,7 +53,7 @@ jobs:
 
       - name: Upload Windows agent artifact
         if: steps.check.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: windows-agent-release
           path: release-assets/*
@@ -66,7 +66,7 @@ jobs:
       built: ${{ steps.check.outputs.exists }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Check if browser extension is scaffolded
         id: check
@@ -80,11 +80,11 @@ jobs:
 
       - name: Setup pnpm
         if: steps.check.outputs.exists == 'true'
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
 
       - name: Setup Node.js
         if: steps.check.outputs.exists == 'true'
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -99,7 +99,7 @@ jobs:
 
       - name: Upload browser extension artifact
         if: steps.check.outputs.exists == 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: browser-extension-release
           path: release-assets/*
@@ -113,18 +113,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Download Windows agent artifact
         if: needs.build-windows-agent.outputs.built == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: windows-agent-release
           path: dist-release
 
       - name: Download browser extension artifact
         if: needs.build-browser-extension.outputs.built == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           name: browser-extension-release
           path: dist-release

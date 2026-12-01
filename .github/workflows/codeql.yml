@@ -27,7 +27,7 @@ jobs:
       has_languages: ${{ steps.detect.outputs.has_languages }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Inspect workspace for JS/TS and Rust targets
         id: detect
@@ -82,7 +82,7 @@ jobs:
       matrix: ${{ fromJSON(needs.detect-languages.outputs.matrix) }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4
