@@ -5,4 +5,6 @@ packages:
   - "packages/shared-types"
 
 allowBuilds:
+  "@scarf/scarf": false
+  esbuild: true
   lefthook: false

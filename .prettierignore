@@ -1,5 +1,6 @@
 LICENSE
 pnpm-lock.yaml
+apps/backend/drizzle/meta/
 dist/
 build/
 target/
