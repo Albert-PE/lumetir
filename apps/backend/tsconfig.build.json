@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "./src",
+    "outDir": "./dist"
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "node_modules",
+    "dist",
+    "test",
+    "drizzle",
+    "src/**/*.spec.ts",
+    "vitest.config.ts",
+    "vitest.integration.config.ts",
+    "drizzle.config.ts"
+  ]
+}
