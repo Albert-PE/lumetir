@@ -1,0 +1,8 @@
+packages:
+  - "apps/backend"
+  - "apps/web-pwa"
+  - "apps/browser-extension"
+  - "packages/shared-types"
+
+allowBuilds:
+  lefthook: false

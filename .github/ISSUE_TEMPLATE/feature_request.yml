@@ -1,0 +1,52 @@
+name: Feature Request
+description: Propose a new capability or improvement aligned with Lumetir's principles.
+title: "[Feature]: "
+labels: ["enhancement", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lumetir focuses on objective screen-time measurement, low-friction automation, privacy by default, and active time management (goals, focus blocks, limits). Please describe the problem before jumping to implementation details.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Target Area
+      options:
+        - Analytics & Focus Metrics
+        - Goals & Usage Limits
+        - Windows Agent
+        - Browser Extension
+        - Web PWA Dashboard
+        - Android Agent (Phase 4)
+        - Self-Hosting & Infrastructure
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem Statement
+      description: What user need or pain point does this feature solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the behavior, workflow, or UX you envision.
+    validations:
+      required: true
+  - type: textarea
+    id: privacy
+    attributes:
+      label: Privacy, Performance & Resource Impact
+      description: Does this require new telemetry, OS/browser permissions, or background work?
+    validations:
+      required: false
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives Considered
+      description: Any alternative approaches or workarounds you considered.
+    validations:
+      required: false

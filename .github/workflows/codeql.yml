@@ -1,0 +1,97 @@
+name: CodeQL Analysis
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  detect-languages:
+    name: Detect Analyzable Languages
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.detect.outputs.matrix }}
+      has_languages: ${{ steps.detect.outputs.has_languages }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Inspect workspace for JS/TS and Rust targets
+        id: detect
+        run: |
+          node -e '
+            const fs = require("node:fs");
+            const path = require("node:path");
+            const targets = [];
+
+            const hasJsTs = [
+              "apps/backend/package.json",
+              "apps/web-pwa/package.json",
+              "apps/browser-extension/package.json",
+              "packages/shared-types/package.json",
+              "scripts/validate-catalog.mjs",
+            ].some((p) => fs.existsSync(p));
+
+            if (hasJsTs) {
+              targets.push({
+                language: "javascript-typescript",
+                os: "ubuntu-latest",
+                build_mode: "none",
+              });
+            }
+
+            if (fs.existsSync("apps/windows-agent/Cargo.toml")) {
+              targets.push({
+                language: "rust",
+                os: "windows-latest",
+                build_mode: "autobuild",
+              });
+            }
+
+            // Phase 4: Enable java-kotlin analysis once apps/android-agent/build.gradle.kts is added.
+
+            fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `matrix=${JSON.stringify({ include: targets })}\n`,
+            );
+            fs.appendFileSync(
+              process.env.GITHUB_OUTPUT,
+              `has_languages=${targets.length > 0 ? "true" : "false"}\n`,
+            );
+          '
+
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    needs: detect-languages
+    if: needs.detect-languages.outputs.has_languages == 'true'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.detect-languages.outputs.matrix) }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build_mode }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          category: "/language:${{ matrix.language }}"

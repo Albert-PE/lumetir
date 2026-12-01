@@ -1,0 +1,444 @@
+name: CI Pull Request
+
+on:
+  pull_request:
+    branches:
+      - develop
+      - main
+
+concurrency:
+  group: ci-pr-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changes:
+    name: Detect Changed Areas
+    runs-on: ubuntu-latest
+    outputs:
+      catalog: ${{ steps.filter.outputs.catalog }}
+      backend: ${{ steps.filter.outputs.backend }}
+      web_pwa: ${{ steps.filter.outputs.web_pwa }}
+      browser_extension: ${{ steps.filter.outputs.browser_extension }}
+      windows_agent: ${{ steps.filter.outputs.windows_agent }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Filter changed paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            catalog:
+              - 'data/canonical-apps*.json'
+              - 'scripts/validate-catalog.mjs'
+            backend:
+              - 'apps/backend/**'
+              - 'packages/shared-types/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+            web_pwa:
+              - 'apps/web-pwa/**'
+              - 'packages/shared-types/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+            browser_extension:
+              - 'apps/browser-extension/**'
+              - 'packages/shared-types/**'
+              - 'package.json'
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+            windows_agent:
+              - 'apps/windows-agent/**'
+            docker:
+              - 'docker-compose*.yml'
+              - '**/Dockerfile*'
+              - '**/.dockerignore'
+
+  commit-lint:
+    name: Commit & PR Title Lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate PR commit messages
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: pnpm exec commitlint --from "$BASE_SHA" --to "$HEAD_SHA" --verbose
+
+      - name: Validate PR title (Squash & Merge safeguard)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint --verbose
+
+  secret-scan:
+    name: Secret Scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks CLI
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          sudo mv /tmp/gitleaks /usr/local/bin/gitleaks
+          gitleaks version
+
+      - name: Scan PR commit range for secrets
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gitleaks detect --source . --log-opts="${BASE_SHA}..${HEAD_SHA}" --redact --verbose
+
+  format-check:
+    name: Formatting Check (Prettier)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run Prettier check
+        run: pnpm run format:check
+
+  validate-catalog:
+    name: Validate Canonical App Catalog
+    needs: changes
+    if: needs.changes.outputs.catalog == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Validate canonical-apps.json
+        run: pnpm run validate:catalog
+
+  backend:
+    name: Backend Checks
+    needs: changes
+    if: needs.changes.outputs.backend == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if backend workspace is scaffolded
+        id: check
+        run: |
+          if [ -f "apps/backend/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "apps/backend/package.json not present yet (Phase 0); skipping."
+          fi
+
+      - name: Setup pnpm
+        if: steps.check.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck, and test backend
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          pnpm --dir apps/backend run --if-present lint
+          pnpm --dir apps/backend run --if-present typecheck
+          pnpm --dir apps/backend run --if-present test
+
+      - name: Audit dependencies (high+)
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm audit --audit-level=high
+
+  web-pwa:
+    name: Web PWA Checks
+    needs: changes
+    if: needs.changes.outputs.web_pwa == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if web-pwa workspace is scaffolded
+        id: check
+        run: |
+          if [ -f "apps/web-pwa/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "apps/web-pwa/package.json not present yet (Phase 0); skipping."
+          fi
+
+      - name: Setup pnpm
+        if: steps.check.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck, and test web-pwa
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          pnpm --dir apps/web-pwa run --if-present lint
+          pnpm --dir apps/web-pwa run --if-present typecheck
+          pnpm --dir apps/web-pwa run --if-present test
+
+      - name: Audit dependencies (high+)
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm audit --audit-level=high
+
+  browser-extension:
+    name: Browser Extension Checks
+    needs: changes
+    if: needs.changes.outputs.browser_extension == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if browser-extension workspace is scaffolded
+        id: check
+        run: |
+          if [ -f "apps/browser-extension/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "apps/browser-extension/package.json not present yet (Phase 0); skipping."
+          fi
+
+      - name: Setup pnpm
+        if: steps.check.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install dependencies
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint, typecheck, and test browser-extension
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          pnpm --dir apps/browser-extension run --if-present lint
+          pnpm --dir apps/browser-extension run --if-present typecheck
+          pnpm --dir apps/browser-extension run --if-present test
+
+      - name: Audit dependencies (high+)
+        if: steps.check.outputs.exists == 'true'
+        run: pnpm audit --audit-level=high
+
+  windows-agent:
+    name: Windows Agent Checks (Rust)
+    needs: changes
+    if: needs.changes.outputs.windows_agent == 'true'
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Rust agent is scaffolded
+        id: check
+        shell: pwsh
+        run: |
+          if (Test-Path "apps/windows-agent/Cargo.toml") {
+            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "apps/windows-agent/Cargo.toml not present yet (Phase 0); skipping."
+          }
+
+      - name: Setup Rust toolchain
+        if: steps.check.outputs.exists == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo dependencies
+        if: steps.check.outputs.exists == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows-agent
+
+      - name: Format, clippy, and test windows-agent
+        if: steps.check.outputs.exists == 'true'
+        shell: pwsh
+        run: |
+          cargo fmt --manifest-path apps/windows-agent/Cargo.toml --check
+          cargo clippy --manifest-path apps/windows-agent/Cargo.toml --all-targets -- -D warnings
+          cargo test --manifest-path apps/windows-agent/Cargo.toml
+
+      - name: Security audit (cargo-audit)
+        if: steps.check.outputs.exists == 'true'
+        uses: rustsec/audit-check@v2
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          cargo-lock-path: apps/windows-agent/Cargo.lock
+
+      - name: License and advisory policy (cargo-deny)
+        if: steps.check.outputs.exists == 'true'
+        uses: EmbarkStudios/cargo-deny-action@v2
+        with:
+          manifest-path: apps/windows-agent/Cargo.toml
+
+  docker-security:
+    name: Docker & Trivy Security
+    needs: changes
+    if: needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate dev docker-compose.yml syntax
+        if: hashFiles('docker-compose.yml') != ''
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Detect production Dockerfiles
+        id: dockerfiles
+        run: |
+          if [ -f "apps/backend/Dockerfile" ]; then
+            echo "backend=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ -f "apps/web-pwa/Dockerfile" ]; then
+            echo "web=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "web=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build backend container image
+        if: steps.dockerfiles.outputs.backend == 'true'
+        run: docker build -f apps/backend/Dockerfile -t lumetir-backend:ci .
+
+      - name: Scan backend image with Trivy
+        if: steps.dockerfiles.outputs.backend == 'true'
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: lumetir-backend:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+      - name: Build web-pwa container image
+        if: steps.dockerfiles.outputs.web == 'true'
+        run: docker build -f apps/web-pwa/Dockerfile -t lumetir-web:ci .
+
+      - name: Scan web-pwa image with Trivy
+        if: steps.dockerfiles.outputs.web == 'true'
+        uses: aquasecurity/trivy-action@0.30.0
+        with:
+          image-ref: lumetir-web:ci
+          format: table
+          exit-code: "1"
+          ignore-unfixed: true
+          severity: HIGH,CRITICAL
+
+  ci-gate:
+    name: ci-gate
+    runs-on: ubuntu-latest
+    if: always()
+    needs:
+      - changes
+      - commit-lint
+      - secret-scan
+      - format-check
+      - validate-catalog
+      - backend
+      - web-pwa
+      - browser-extension
+      - windows-agent
+      - docker-security
+    steps:
+      - name: Verify all required and triggered jobs succeeded or were skipped
+        env:
+          NEEDS_JSON: ${{ toJSON(needs) }}
+        run: |
+          node -e '
+            const needs = JSON.parse(process.env.NEEDS_JSON);
+            const failed = [];
+            for (const [name, info] of Object.entries(needs)) {
+              const result = info.result;
+              console.log(`${name}: ${result}`);
+              if (result !== "success" && result !== "skipped") {
+                failed.push(`${name} (${result})`);
+              }
+            }
+            if (failed.length > 0) {
+              console.error("CI Gate failed:", failed.join(", "));
+              process.exit(1);
+            }
+            console.log("CI Gate passed.");
+          '

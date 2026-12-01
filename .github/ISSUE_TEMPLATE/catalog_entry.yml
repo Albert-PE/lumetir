@@ -1,0 +1,63 @@
+name: Canonical App Catalog Entry
+description: Request a new application, web domain, or alias in data/canonical-apps.json.
+title: "[Catalog]: "
+labels: ["catalog"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template to propose a new entry or alias for `data/canonical-apps.json`. You can also submit a PR directly and verify it locally with `pnpm run validate:catalog`.
+  - type: input
+    id: app_name
+    attributes:
+      label: Application Name
+      placeholder: "e.g., Obsidian"
+    validations:
+      required: true
+  - type: dropdown
+    id: group
+    attributes:
+      label: Suggested Default Group
+      options:
+        - development
+        - design
+        - productivity
+        - communication
+        - browsers
+        - media
+        - social
+        - gaming
+        - New group (specify in notes)
+    validations:
+      required: true
+  - type: textarea
+    id: desktop_aliases
+    attributes:
+      label: Desktop Executable Alias(es) (`desktop_app`)
+      description: Exact lowercase executable filename(s), one per line (optional).
+      placeholder: "obsidian.exe"
+    validations:
+      required: false
+  - type: textarea
+    id: web_aliases
+    attributes:
+      label: Web Domain Alias(es) (`web_domain`)
+      description: Clean lowercase hostnames only—no scheme, path, or query string (optional).
+      placeholder: "obsidian.md"
+    validations:
+      required: false
+  - type: textarea
+    id: android_aliases
+    attributes:
+      label: Android Package ID(s) (`android_app`)
+      description: Android package identifier(s), one per line (optional).
+      placeholder: "md.obsidian"
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Additional Context
+      description: Official website or notes explaining why this app belongs in the selected group.
+    validations:
+      required: false

@@ -1,0 +1,444 @@
+{
+  "$schema": "./canonical-apps.schema.json",
+  "version": "1.0.0",
+  "groups": [
+    {
+      "slug": "development",
+      "name": "Development",
+      "color": "#3B82F6",
+      "is_focusable": true
+    },
+    {
+      "slug": "design",
+      "name": "Design & Creative",
+      "color": "#EC4899",
+      "is_focusable": true
+    },
+    {
+      "slug": "productivity",
+      "name": "Productivity & Docs",
+      "color": "#10B981",
+      "is_focusable": true
+    },
+    {
+      "slug": "communication",
+      "name": "Communication",
+      "color": "#F59E0B",
+      "is_focusable": false
+    },
+    {
+      "slug": "browsers",
+      "name": "Web Browsers",
+      "color": "#6366F1",
+      "is_focusable": false
+    },
+    {
+      "slug": "media",
+      "name": "Media & Entertainment",
+      "color": "#EF4444",
+      "is_focusable": false
+    },
+    {
+      "slug": "social",
+      "name": "Social Media",
+      "color": "#8B5CF6",
+      "is_focusable": false
+    },
+    {
+      "slug": "gaming",
+      "name": "Gaming",
+      "color": "#14B8A6",
+      "is_focusable": false
+    }
+  ],
+  "apps": [
+    {
+      "slug": "visual-studio-code",
+      "name": "Visual Studio Code",
+      "default_group_slug": "development",
+      "icon_slug": "visual-studio-code",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "code.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "code - insiders.exe" }
+      ]
+    },
+    {
+      "slug": "jetbrains-ide",
+      "name": "JetBrains IDEs",
+      "default_group_slug": "development",
+      "icon_slug": "jetbrains",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "idea64.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "webstorm64.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "pycharm64.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "rustrover64.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "goland64.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "rider64.exe" }
+      ]
+    },
+    {
+      "slug": "windows-terminal",
+      "name": "Windows Terminal",
+      "default_group_slug": "development",
+      "icon_slug": "terminal",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "windowsterminal.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "pwsh.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "powershell.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "wezterm-gui.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "alacritty.exe" }
+      ]
+    },
+    {
+      "slug": "github",
+      "name": "GitHub",
+      "default_group_slug": "development",
+      "icon_slug": "github",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "github.com" },
+        { "source_type": "web_domain", "raw_identifier": "gist.github.com" },
+        { "source_type": "desktop_app", "raw_identifier": "githubdesktop.exe" },
+        { "source_type": "android_app", "raw_identifier": "com.github.android" }
+      ]
+    },
+    {
+      "slug": "gitlab",
+      "name": "GitLab",
+      "default_group_slug": "development",
+      "icon_slug": "gitlab",
+      "aliases": [{ "source_type": "web_domain", "raw_identifier": "gitlab.com" }]
+    },
+    {
+      "slug": "stack-overflow",
+      "name": "Stack Overflow",
+      "default_group_slug": "development",
+      "icon_slug": "stack-overflow",
+      "aliases": [{ "source_type": "web_domain", "raw_identifier": "stackoverflow.com" }]
+    },
+    {
+      "slug": "mdn-web-docs",
+      "name": "MDN Web Docs",
+      "default_group_slug": "development",
+      "icon_slug": "mdn",
+      "aliases": [{ "source_type": "web_domain", "raw_identifier": "developer.mozilla.org" }]
+    },
+    {
+      "slug": "postman",
+      "name": "Postman",
+      "default_group_slug": "development",
+      "icon_slug": "postman",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "postman.exe" },
+        { "source_type": "web_domain", "raw_identifier": "web.postman.co" }
+      ]
+    },
+    {
+      "slug": "docker-desktop",
+      "name": "Docker Desktop",
+      "default_group_slug": "development",
+      "icon_slug": "docker",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "docker desktop.exe" },
+        { "source_type": "web_domain", "raw_identifier": "hub.docker.com" }
+      ]
+    },
+    {
+      "slug": "figma",
+      "name": "Figma",
+      "default_group_slug": "design",
+      "icon_slug": "figma",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "figma.exe" },
+        { "source_type": "web_domain", "raw_identifier": "figma.com" }
+      ]
+    },
+    {
+      "slug": "blender",
+      "name": "Blender",
+      "default_group_slug": "design",
+      "icon_slug": "blender",
+      "aliases": [{ "source_type": "desktop_app", "raw_identifier": "blender.exe" }]
+    },
+    {
+      "slug": "adobe-photoshop",
+      "name": "Adobe Photoshop",
+      "default_group_slug": "design",
+      "icon_slug": "adobe-photoshop",
+      "aliases": [{ "source_type": "desktop_app", "raw_identifier": "photoshop.exe" }]
+    },
+    {
+      "slug": "obsidian",
+      "name": "Obsidian",
+      "default_group_slug": "productivity",
+      "icon_slug": "obsidian",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "obsidian.exe" },
+        { "source_type": "android_app", "raw_identifier": "md.obsidian" }
+      ]
+    },
+    {
+      "slug": "notion",
+      "name": "Notion",
+      "default_group_slug": "productivity",
+      "icon_slug": "notion",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "notion.exe" },
+        { "source_type": "web_domain", "raw_identifier": "notion.so" },
+        { "source_type": "web_domain", "raw_identifier": "notion.site" },
+        { "source_type": "android_app", "raw_identifier": "notion.id" }
+      ]
+    },
+    {
+      "slug": "linear",
+      "name": "Linear",
+      "default_group_slug": "productivity",
+      "icon_slug": "linear",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "linear.exe" },
+        { "source_type": "web_domain", "raw_identifier": "linear.app" }
+      ]
+    },
+    {
+      "slug": "google-workspace",
+      "name": "Google Workspace",
+      "default_group_slug": "productivity",
+      "icon_slug": "google-drive",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "docs.google.com" },
+        { "source_type": "web_domain", "raw_identifier": "drive.google.com" },
+        { "source_type": "web_domain", "raw_identifier": "calendar.google.com" }
+      ]
+    },
+    {
+      "slug": "microsoft-office",
+      "name": "Microsoft Office",
+      "default_group_slug": "productivity",
+      "icon_slug": "microsoft-office",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "winword.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "excel.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "powerpnt.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "onenote.exe" }
+      ]
+    },
+    {
+      "slug": "slack",
+      "name": "Slack",
+      "default_group_slug": "communication",
+      "icon_slug": "slack",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "slack.exe" },
+        { "source_type": "web_domain", "raw_identifier": "app.slack.com" },
+        { "source_type": "android_app", "raw_identifier": "com.slack" }
+      ]
+    },
+    {
+      "slug": "discord",
+      "name": "Discord",
+      "default_group_slug": "communication",
+      "icon_slug": "discord",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "discord.exe" },
+        { "source_type": "web_domain", "raw_identifier": "discord.com" },
+        { "source_type": "android_app", "raw_identifier": "com.discord" }
+      ]
+    },
+    {
+      "slug": "microsoft-teams",
+      "name": "Microsoft Teams",
+      "default_group_slug": "communication",
+      "icon_slug": "microsoft-teams",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "ms-teams.exe" },
+        { "source_type": "desktop_app", "raw_identifier": "teams.exe" },
+        { "source_type": "web_domain", "raw_identifier": "teams.microsoft.com" }
+      ]
+    },
+    {
+      "slug": "zoom",
+      "name": "Zoom",
+      "default_group_slug": "communication",
+      "icon_slug": "zoom",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "zoom.exe" },
+        { "source_type": "web_domain", "raw_identifier": "zoom.us" }
+      ]
+    },
+    {
+      "slug": "gmail",
+      "name": "Gmail",
+      "default_group_slug": "communication",
+      "icon_slug": "gmail",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "mail.google.com" },
+        { "source_type": "android_app", "raw_identifier": "com.google.android.gm" }
+      ]
+    },
+    {
+      "slug": "whatsapp",
+      "name": "WhatsApp",
+      "default_group_slug": "communication",
+      "icon_slug": "whatsapp",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "whatsapp.exe" },
+        { "source_type": "web_domain", "raw_identifier": "web.whatsapp.com" },
+        { "source_type": "android_app", "raw_identifier": "com.whatsapp" }
+      ]
+    },
+    {
+      "slug": "telegram",
+      "name": "Telegram",
+      "default_group_slug": "communication",
+      "icon_slug": "telegram",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "telegram.exe" },
+        { "source_type": "web_domain", "raw_identifier": "web.telegram.org" },
+        { "source_type": "android_app", "raw_identifier": "org.telegram.messenger" }
+      ]
+    },
+    {
+      "slug": "google-chrome",
+      "name": "Google Chrome",
+      "default_group_slug": "browsers",
+      "icon_slug": "google-chrome",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "chrome.exe" },
+        { "source_type": "android_app", "raw_identifier": "com.android.chrome" }
+      ]
+    },
+    {
+      "slug": "microsoft-edge",
+      "name": "Microsoft Edge",
+      "default_group_slug": "browsers",
+      "icon_slug": "microsoft-edge",
+      "aliases": [{ "source_type": "desktop_app", "raw_identifier": "msedge.exe" }]
+    },
+    {
+      "slug": "mozilla-firefox",
+      "name": "Mozilla Firefox",
+      "default_group_slug": "browsers",
+      "icon_slug": "firefox",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "firefox.exe" },
+        { "source_type": "android_app", "raw_identifier": "org.mozilla.firefox" }
+      ]
+    },
+    {
+      "slug": "brave-browser",
+      "name": "Brave Browser",
+      "default_group_slug": "browsers",
+      "icon_slug": "brave",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "brave.exe" },
+        { "source_type": "android_app", "raw_identifier": "com.brave.browser" }
+      ]
+    },
+    {
+      "slug": "youtube",
+      "name": "YouTube",
+      "default_group_slug": "media",
+      "icon_slug": "youtube",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "youtube.com" },
+        { "source_type": "web_domain", "raw_identifier": "music.youtube.com" },
+        { "source_type": "android_app", "raw_identifier": "com.google.android.youtube" }
+      ]
+    },
+    {
+      "slug": "spotify",
+      "name": "Spotify",
+      "default_group_slug": "media",
+      "icon_slug": "spotify",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "spotify.exe" },
+        { "source_type": "web_domain", "raw_identifier": "open.spotify.com" },
+        { "source_type": "android_app", "raw_identifier": "com.spotify.music" }
+      ]
+    },
+    {
+      "slug": "netflix",
+      "name": "Netflix",
+      "default_group_slug": "media",
+      "icon_slug": "netflix",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "netflix.com" },
+        { "source_type": "android_app", "raw_identifier": "com.netflix.mediaclient" }
+      ]
+    },
+    {
+      "slug": "twitch",
+      "name": "Twitch",
+      "default_group_slug": "media",
+      "icon_slug": "twitch",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "twitch.tv" },
+        { "source_type": "android_app", "raw_identifier": "tv.twitch.android.app" }
+      ]
+    },
+    {
+      "slug": "vlc-media-player",
+      "name": "VLC Media Player",
+      "default_group_slug": "media",
+      "icon_slug": "vlc",
+      "aliases": [{ "source_type": "desktop_app", "raw_identifier": "vlc.exe" }]
+    },
+    {
+      "slug": "reddit",
+      "name": "Reddit",
+      "default_group_slug": "social",
+      "icon_slug": "reddit",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "reddit.com" },
+        { "source_type": "android_app", "raw_identifier": "com.reddit.frontpage" }
+      ]
+    },
+    {
+      "slug": "x-twitter",
+      "name": "X (Twitter)",
+      "default_group_slug": "social",
+      "icon_slug": "x",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "x.com" },
+        { "source_type": "web_domain", "raw_identifier": "twitter.com" },
+        { "source_type": "android_app", "raw_identifier": "com.twitter.android" }
+      ]
+    },
+    {
+      "slug": "instagram",
+      "name": "Instagram",
+      "default_group_slug": "social",
+      "icon_slug": "instagram",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "instagram.com" },
+        { "source_type": "android_app", "raw_identifier": "com.instagram.android" }
+      ]
+    },
+    {
+      "slug": "linkedin",
+      "name": "LinkedIn",
+      "default_group_slug": "social",
+      "icon_slug": "linkedin",
+      "aliases": [
+        { "source_type": "web_domain", "raw_identifier": "linkedin.com" },
+        { "source_type": "android_app", "raw_identifier": "com.linkedin.android" }
+      ]
+    },
+    {
+      "slug": "steam",
+      "name": "Steam",
+      "default_group_slug": "gaming",
+      "icon_slug": "steam",
+      "aliases": [
+        { "source_type": "desktop_app", "raw_identifier": "steam.exe" },
+        { "source_type": "web_domain", "raw_identifier": "store.steampowered.com" }
+      ]
+    },
+    {
+      "slug": "epic-games",
+      "name": "Epic Games Launcher",
+      "default_group_slug": "gaming",
+      "icon_slug": "epic-games",
+      "aliases": [{ "source_type": "desktop_app", "raw_identifier": "epicgameslauncher.exe" }]
+    }
+  ]
+}

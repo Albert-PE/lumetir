@@ -1,0 +1,1454 @@
+openapi: 3.1.0
+info:
+  title: Lumetir API
+  version: 0.1.0
+  description: |
+    Baseline OpenAPI 3.1.0 specification for Lumetir — an open-source, cross-platform,
+    multi-user screen-time and active time-management platform.
+  license:
+    name: GNU Affero General Public License v3.0
+    identifier: AGPL-3.0-only
+
+servers:
+  - url: http://127.0.0.1:3000
+    description: Local development server
+  - url: https://lumetir.example.com
+    description: Self-hosted production deployment (same-origin reverse proxy)
+
+tags:
+  - name: Health
+    description: Service liveness and readiness endpoints
+  - name: Auth
+    description: User authentication and session lifecycle (JWT + HttpOnly refresh cookie)
+  - name: Sync
+    description: Bidirectional device telemetry ingestion and configuration sync
+  - name: Analytics
+    description: Aggregated activity, focus-block, goal, and usage-limit analytics
+  - name: Groups
+    description: Application group management and per-user group overrides
+  - name: Goals
+    description: Versioned time goals and target tracking
+  - name: Limits
+    description: Daily usage limits and proactive reminder schedules
+  - name: IgnoreList
+    description: Non-destructive capture and reporting exclusions
+  - name: Devices
+    description: Registered client devices and one-time Device API Tokens
+  - name: Settings
+    description: User preferences and global tracking configuration
+
+paths:
+  /api/v1/health:
+    get:
+      tags: [Health]
+      operationId: getHealth
+      summary: Service health check
+      responses:
+        "200":
+          description: Service is healthy and database is reachable
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, timestamp, database]
+                properties:
+                  status:
+                    type: string
+                    enum: [ok]
+                  timestamp:
+                    type: string
+                    format: date-time
+                  database:
+                    type: string
+                    enum: [up]
+
+  /api/v1/auth/register:
+    post:
+      tags: [Auth]
+      operationId: registerUser
+      summary: Register a new user account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCredentialsRequest"
+      responses:
+        "201":
+          description: Account created; sets HttpOnly refresh cookie and returns access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginUser
+      summary: Authenticate with email and password
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AuthCredentialsRequest"
+      responses:
+        "200":
+          description: Authenticated; sets HttpOnly refresh cookie and returns access token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/refresh:
+    post:
+      tags: [Auth]
+      operationId: refreshAccessToken
+      summary: Rotate refresh cookie and issue a fresh short-lived access token
+      security:
+        - RefreshCookieAuth: []
+      responses:
+        "200":
+          description: Fresh access token issued and refresh cookie rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logoutUser
+      summary: Revoke current refresh token and clear HttpOnly cookie
+      security:
+        - RefreshCookieAuth: []
+      responses:
+        "204":
+          description: Logged out
+
+  /api/v1/auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Get authenticated user profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Authenticated user details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserProfile"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/sync:
+    post:
+      tags: [Sync]
+      operationId: syncDeviceTelemetry
+      summary: Bidirectional device sync (upload sessions/alerts and pull updated config + cross-device usage)
+      security:
+        - DeviceTokenAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SyncRequest"
+      responses:
+        "200":
+          description: Batch accepted idempotently; returns updated config if config_version changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/analytics/summary:
+    get:
+      tags: [Analytics]
+      operationId: getAnalyticsSummary
+      summary: Get total deduplicated screen time, top apps/domains, and group breakdown for a date range
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: Summary analytics payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsSummaryResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/analytics/rhythm:
+    get:
+      tags: [Analytics]
+      operationId: getAnalyticsRhythm
+      summary: Get group-based focus blocks, context switching metrics, timeline, and hourly heatmap
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: Rhythm and focus analytics payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsRhythmResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/analytics/goals-limits:
+    get:
+      tags: [Analytics]
+      operationId: getAnalyticsGoalsLimits
+      summary: Get versioned goal compliance, accumulated extra time, and limit overrun / reminder events
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FromDate"
+        - $ref: "#/components/parameters/ToDate"
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: Goals and usage limits analytics payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnalyticsGoalsLimitsResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/groups:
+    get:
+      tags: [Groups]
+      operationId: listGroups
+      summary: List global and user-defined application groups
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of available groups
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AppGroup"
+    post:
+      tags: [Groups]
+      operationId: createGroup
+      summary: Create a custom user application group
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertAppGroupRequest"
+      responses:
+        "201":
+          description: Group created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppGroup"
+
+  /api/v1/groups/{groupId}:
+    patch:
+      tags: [Groups]
+      operationId: updateGroup
+      summary: Update a user-defined application group
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpsertAppGroupRequest"
+      responses:
+        "200":
+          description: Group updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppGroup"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Groups]
+      operationId: deleteGroup
+      summary: Delete a user-defined application group
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GroupIdPath"
+      responses:
+        "204":
+          description: Group deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/goals:
+    get:
+      tags: [Goals]
+      operationId: listGoals
+      summary: List active (and optionally historical) versioned goals
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: List of goals
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Goal"
+    post:
+      tags: [Goals]
+      operationId: createGoal
+      summary: Create a new time goal
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateGoalRequest"
+      responses:
+        "201":
+          description: Goal created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+
+  /api/v1/goals/{goalId}:
+    patch:
+      tags: [Goals]
+      operationId: updateGoal
+      summary: Create a new effective version of an existing goal series
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GoalIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateGoalRequest"
+      responses:
+        "200":
+          description: New goal version created; previous version closed with effective_to = yesterday
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Goal"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Goals]
+      operationId: deleteGoal
+      summary: Close or archive an active goal
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/GoalIdPath"
+      responses:
+        "204":
+          description: Goal closed
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/limits:
+    get:
+      tags: [Limits]
+      operationId: listLimits
+      summary: List configured daily usage limits
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: List of usage limits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UsageLimit"
+    post:
+      tags: [Limits]
+      operationId: createLimit
+      summary: Create a daily usage limit
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUsageLimitRequest"
+      responses:
+        "201":
+          description: Usage limit created (increments user config_version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageLimit"
+
+  /api/v1/limits/{limitId}:
+    patch:
+      tags: [Limits]
+      operationId: updateLimit
+      summary: Update a usage limit threshold, reminder interval, or enabled state
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUsageLimitRequest"
+      responses:
+        "200":
+          description: Usage limit updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UsageLimit"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Limits]
+      operationId: deleteLimit
+      summary: Delete a usage limit
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/LimitIdPath"
+      responses:
+        "204":
+          description: Usage limit deleted
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/ignore-list:
+    get:
+      tags: [IgnoreList]
+      operationId: listIgnoredIdentifiers
+      summary: List user ignore-list rules
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceIdQuery"
+      responses:
+        "200":
+          description: List of ignored identifiers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IgnoredIdentifier"
+    post:
+      tags: [IgnoreList]
+      operationId: addIgnoredIdentifier
+      summary: Add an application or domain to the non-destructive ignore list
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateIgnoredIdentifierRequest"
+      responses:
+        "201":
+          description: Ignore rule created (increments user config_version)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IgnoredIdentifier"
+
+  /api/v1/ignore-list/{ignoreId}:
+    delete:
+      tags: [IgnoreList]
+      operationId: removeIgnoredIdentifier
+      summary: Remove an application or domain from the ignore list (restores historical visibility)
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/IgnoreIdPath"
+      responses:
+        "204":
+          description: Ignore rule removed
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/devices:
+    get:
+      tags: [Devices]
+      operationId: listDevices
+      summary: List user devices and sync status
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: List of devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+    post:
+      tags: [Devices]
+      operationId: createDevice
+      summary: Register a new device and mint a one-time Device API Token
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDeviceRequest"
+      responses:
+        "201":
+          description: Device registered; api_token is returned once and never retrievable again
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreateDeviceResponse"
+
+  /api/v1/devices/{deviceId}:
+    patch:
+      tags: [Devices]
+      operationId: updateDevice
+      summary: Rename a device or configure per-device AFK threshold override
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDeviceRequest"
+      responses:
+        "200":
+          description: Device updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      tags: [Devices]
+      operationId: revokeDevice
+      summary: Revoke a device API token immediately
+      security:
+        - BearerAuth: []
+      parameters:
+        - $ref: "#/components/parameters/DeviceIdPath"
+      responses:
+        "204":
+          description: Device revoked
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/settings:
+    get:
+      tags: [Settings]
+      operationId: getUserSettings
+      summary: Get user tracking and aggregation preferences
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Current user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+    patch:
+      tags: [Settings]
+      operationId: updateUserSettings
+      summary: Update user preferences (increments config_version)
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateUserSettingsRequest"
+      responses:
+        "200":
+          description: Updated user settings
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UserSettings"
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived JWT access token stored in memory only by the Web PWA
+    RefreshCookieAuth:
+      type: apiKey
+      in: cookie
+      name: lumetir_refresh_token
+      description: Rotating HttpOnly, SameSite=Lax/Strict refresh cookie
+    DeviceTokenAuth:
+      type: http
+      scheme: bearer
+      description: Per-device opaque API token stored as SHA-256 on server and verified with timingSafeEqual
+
+  parameters:
+    FromDate:
+      name: from
+      in: query
+      required: true
+      description: Inclusive start date in user timezone (YYYY-MM-DD)
+      schema:
+        type: string
+        format: date
+    ToDate:
+      name: to
+      in: query
+      required: true
+      description: Inclusive end date in user timezone (YYYY-MM-DD)
+      schema:
+        type: string
+        format: date
+    DeviceIdQuery:
+      name: device_id
+      in: query
+      required: false
+      description: Optional UUID filter for a single device; omit for multi-device combined analytics
+      schema:
+        type: string
+        format: uuid
+    GroupIdPath:
+      name: groupId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    GoalIdPath:
+      name: goalId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    LimitIdPath:
+      name: limitId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IgnoreIdPath:
+      name: ignoreId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DeviceIdPath:
+      name: deviceId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    BadRequest:
+      description: Validation or schema error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Unauthorized:
+      description: Missing, invalid, expired, or revoked credentials
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    NotFound:
+      description: Resource not found or not owned by authenticated user
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+    Conflict:
+      description: Unique constraint or state conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
+
+  schemas:
+    SourceType:
+      type: string
+      enum: [desktop_app, web_domain, android_app]
+
+    PlatformType:
+      type: string
+      enum: [windows, android, linux, macos]
+
+    PeriodType:
+      type: string
+      enum: [daily, weekly, monthly]
+
+    LimitAlertEventType:
+      type: string
+      enum: [threshold_reached, reminder_fired]
+
+    ErrorResponse:
+      type: object
+      required: [statusCode, message]
+      properties:
+        statusCode:
+          type: integer
+        message:
+          oneOf:
+            - type: string
+            - type: array
+              items:
+                type: string
+        error:
+          type: string
+
+    AuthCredentialsRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 12
+          maxLength: 128
+
+    UserProfile:
+      type: object
+      required: [id, email, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        created_at:
+          type: string
+          format: date-time
+
+    AuthResponse:
+      type: object
+      required: [access_token, expires_in_sec, user]
+      properties:
+        access_token:
+          type: string
+        expires_in_sec:
+          type: integer
+        user:
+          $ref: "#/components/schemas/UserProfile"
+
+    SyncSessionItem:
+      type: object
+      required: [client_session_id, source_type, raw_identifier, started_at, ended_at]
+      properties:
+        client_session_id:
+          type: string
+          format: uuid
+        source_type:
+          $ref: "#/components/schemas/SourceType"
+        raw_identifier:
+          type: string
+          minLength: 1
+          maxLength: 255
+        window_title:
+          type: ["string", "null"]
+          maxLength: 512
+          description: Discarded server-side when user_settings.capture_window_titles is false
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+
+    SyncLimitAlertItem:
+      type: object
+      required: [client_event_id, limit_id, event_type, triggered_at, accumulated_sec]
+      properties:
+        client_event_id:
+          type: string
+          format: uuid
+        limit_id:
+          type: string
+          format: uuid
+        event_type:
+          $ref: "#/components/schemas/LimitAlertEventType"
+        triggered_at:
+          type: string
+          format: date-time
+        accumulated_sec:
+          type: integer
+          minimum: 0
+
+    SyncRequest:
+      type: object
+      required: [config_version, sessions, limit_alerts]
+      properties:
+        config_version:
+          type: integer
+          minimum: 0
+          description: Latest config_version cached by the device; 0 forces full config_snapshot
+        sessions:
+          type: array
+          maxItems: 500
+          items:
+            $ref: "#/components/schemas/SyncSessionItem"
+        limit_alerts:
+          type: array
+          maxItems: 200
+          items:
+            $ref: "#/components/schemas/SyncLimitAlertItem"
+
+    DeviceConfigSnapshot:
+      type: object
+      required:
+        [
+          config_version,
+          timezone,
+          capture_window_titles,
+          effective_afk_threshold_sec,
+          ignored_identifiers,
+          active_limits,
+        ]
+      properties:
+        config_version:
+          type: integer
+        timezone:
+          type: string
+        capture_window_titles:
+          type: boolean
+        effective_afk_threshold_sec:
+          type: integer
+          minimum: 60
+          maximum: 3600
+        ignored_identifiers:
+          type: array
+          items:
+            type: object
+            required: [source_type, raw_identifier]
+            properties:
+              source_type:
+                $ref: "#/components/schemas/SourceType"
+              raw_identifier:
+                type: string
+        active_limits:
+          type: array
+          items:
+            type: object
+            required: [limit_id, label, daily_limit_sec, matched_identifiers]
+            properties:
+              limit_id:
+                type: string
+                format: uuid
+              label:
+                type: string
+              daily_limit_sec:
+                type: integer
+              reminder_interval_sec:
+                type: ["integer", "null"]
+              matched_identifiers:
+                type: array
+                items:
+                  type: object
+                  required: [source_type, raw_identifier]
+                  properties:
+                    source_type:
+                      $ref: "#/components/schemas/SourceType"
+                    raw_identifier:
+                      type: string
+
+    OtherDeviceUsageItem:
+      type: object
+      required: [limit_id, accumulated_sec]
+      properties:
+        limit_id:
+          type: string
+          format: uuid
+        accumulated_sec:
+          type: integer
+          minimum: 0
+
+    SyncResponse:
+      type: object
+      required:
+        [
+          accepted_sessions,
+          accepted_limit_alerts,
+          server_time,
+          config_version,
+          config_snapshot,
+          other_devices_today_usage,
+        ]
+      properties:
+        accepted_sessions:
+          type: integer
+          minimum: 0
+        accepted_limit_alerts:
+          type: integer
+          minimum: 0
+        server_time:
+          type: string
+          format: date-time
+        config_version:
+          type: integer
+        config_snapshot:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceConfigSnapshot"
+            - type: "null"
+        other_devices_today_usage:
+          type: array
+          items:
+            $ref: "#/components/schemas/OtherDeviceUsageItem"
+
+    AnalyticsSummaryResponse:
+      type: object
+      required: [from, to, total_active_sec, groups, top_items]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total_active_sec:
+          type: integer
+          minimum: 0
+          description: Deduplicated across devices via PostgreSQL tstzmultirange
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group_id, name, color, is_focusable, total_sec]
+            properties:
+              group_id:
+                type: ["string", "null"]
+                format: uuid
+              name:
+                type: string
+              color:
+                type: string
+              is_focusable:
+                type: boolean
+              total_sec:
+                type: integer
+        top_items:
+          type: array
+          items:
+            type: object
+            required: [label, source_type, raw_identifier, total_sec]
+            properties:
+              canonical_app_id:
+                type: ["string", "null"]
+                format: uuid
+              label:
+                type: string
+              source_type:
+                $ref: "#/components/schemas/SourceType"
+              raw_identifier:
+                type: string
+              group_id:
+                type: ["string", "null"]
+                format: uuid
+              total_sec:
+                type: integer
+
+    AnalyticsRhythmResponse:
+      type: object
+      required: [from, to, focus_blocks, total_focus_sec, context_switches, hourly_heatmap]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        total_focus_sec:
+          type: integer
+        context_switches:
+          type: integer
+        focus_blocks:
+          type: array
+          items:
+            type: object
+            required: [group_id, group_name, started_at, ended_at, duration_sec]
+            properties:
+              group_id:
+                type: string
+                format: uuid
+              group_name:
+                type: string
+              started_at:
+                type: string
+                format: date-time
+              ended_at:
+                type: string
+                format: date-time
+              duration_sec:
+                type: integer
+        hourly_heatmap:
+          type: array
+          items:
+            type: object
+            required: [date, hour, active_sec]
+            properties:
+              date:
+                type: string
+                format: date
+              hour:
+                type: integer
+                minimum: 0
+                maximum: 23
+              active_sec:
+                type: integer
+
+    AnalyticsGoalsLimitsResponse:
+      type: object
+      required: [from, to, goals, limits]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        goals:
+          type: array
+          items:
+            type: object
+            required:
+              [
+                goal_id,
+                goal_series_id,
+                period_type,
+                target_sec,
+                actual_sec,
+                extra_time_sec,
+                monthly_extra_time_sec,
+                met,
+              ]
+            properties:
+              goal_id:
+                type: string
+                format: uuid
+              goal_series_id:
+                type: string
+                format: uuid
+              period_type:
+                $ref: "#/components/schemas/PeriodType"
+              target_sec:
+                type: integer
+              actual_sec:
+                type: integer
+              extra_time_sec:
+                type: integer
+              monthly_extra_time_sec:
+                type: integer
+              met:
+                type: boolean
+        limits:
+          type: array
+          items:
+            type: object
+            required: [limit_id, daily_limit_sec, actual_sec, overrun_sec, alerts_fired]
+            properties:
+              limit_id:
+                type: string
+                format: uuid
+              daily_limit_sec:
+                type: integer
+              actual_sec:
+                type: integer
+              overrun_sec:
+                type: integer
+              alerts_fired:
+                type: integer
+
+    AppGroup:
+      type: object
+      required: [id, name, slug, color, is_focusable, is_global]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        slug:
+          type: string
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        is_focusable:
+          type: boolean
+        is_global:
+          type: boolean
+
+    UpsertAppGroupRequest:
+      type: object
+      required: [name, color, is_focusable]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        is_focusable:
+          type: boolean
+
+    Goal:
+      type: object
+      required: [id, goal_series_id, period_type, target_sec, effective_from]
+      properties:
+        id:
+          type: string
+          format: uuid
+        goal_series_id:
+          type: string
+          format: uuid
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        app_group_id:
+          type: ["string", "null"]
+          format: uuid
+        raw_source_type:
+          oneOf:
+            - $ref: "#/components/schemas/SourceType"
+            - type: "null"
+        raw_identifier:
+          type: ["string", "null"]
+        period_type:
+          $ref: "#/components/schemas/PeriodType"
+        target_sec:
+          type: integer
+          minimum: 60
+        effective_from:
+          type: string
+          format: date
+        effective_to:
+          type: ["string", "null"]
+          format: date
+
+    CreateGoalRequest:
+      type: object
+      required: [period_type, target_sec]
+      description: Exactly one target (canonical_app_id, app_group_id, or raw_source_type + raw_identifier) must be provided
+      properties:
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        app_group_id:
+          type: ["string", "null"]
+          format: uuid
+        raw_source_type:
+          oneOf:
+            - $ref: "#/components/schemas/SourceType"
+            - type: "null"
+        raw_identifier:
+          type: ["string", "null"]
+        period_type:
+          $ref: "#/components/schemas/PeriodType"
+        target_sec:
+          type: integer
+          minimum: 60
+
+    UpdateGoalRequest:
+      type: object
+      required: [target_sec]
+      properties:
+        target_sec:
+          type: integer
+          minimum: 60
+
+    UsageLimit:
+      type: object
+      required: [id, daily_limit_sec, enabled]
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        app_group_id:
+          type: ["string", "null"]
+          format: uuid
+        raw_source_type:
+          oneOf:
+            - $ref: "#/components/schemas/SourceType"
+            - type: "null"
+        raw_identifier:
+          type: ["string", "null"]
+        daily_limit_sec:
+          type: integer
+          minimum: 60
+        reminder_interval_sec:
+          type: ["integer", "null"]
+          minimum: 60
+        enabled:
+          type: boolean
+
+    CreateUsageLimitRequest:
+      type: object
+      required: [daily_limit_sec]
+      description: Exactly one target (canonical_app_id, app_group_id, or raw_source_type + raw_identifier) must be provided
+      properties:
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        app_group_id:
+          type: ["string", "null"]
+          format: uuid
+        raw_source_type:
+          oneOf:
+            - $ref: "#/components/schemas/SourceType"
+            - type: "null"
+        raw_identifier:
+          type: ["string", "null"]
+        daily_limit_sec:
+          type: integer
+          minimum: 60
+        reminder_interval_sec:
+          type: ["integer", "null"]
+          minimum: 60
+        enabled:
+          type: boolean
+          default: true
+
+    UpdateUsageLimitRequest:
+      type: object
+      properties:
+        daily_limit_sec:
+          type: integer
+          minimum: 60
+        reminder_interval_sec:
+          type: ["integer", "null"]
+          minimum: 60
+        enabled:
+          type: boolean
+
+    IgnoredIdentifier:
+      type: object
+      required: [id, source_type, raw_identifier, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        source_type:
+          $ref: "#/components/schemas/SourceType"
+        raw_identifier:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+
+    CreateIgnoredIdentifierRequest:
+      type: object
+      required: [source_type, raw_identifier]
+      properties:
+        device_id:
+          type: ["string", "null"]
+          format: uuid
+        source_type:
+          $ref: "#/components/schemas/SourceType"
+        raw_identifier:
+          type: string
+          minLength: 1
+          maxLength: 255
+
+    Device:
+      type: object
+      required: [id, name, platform, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        platform:
+          $ref: "#/components/schemas/PlatformType"
+        afk_threshold_sec:
+          type: ["integer", "null"]
+          minimum: 60
+          maximum: 3600
+        revoked_at:
+          type: ["string", "null"]
+          format: date-time
+        last_sync_at:
+          type: ["string", "null"]
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+
+    CreateDeviceRequest:
+      type: object
+      required: [name, platform]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        platform:
+          $ref: "#/components/schemas/PlatformType"
+        afk_threshold_sec:
+          type: ["integer", "null"]
+          minimum: 60
+          maximum: 3600
+
+    CreateDeviceResponse:
+      type: object
+      required: [device, api_token]
+      properties:
+        device:
+          $ref: "#/components/schemas/Device"
+        api_token:
+          type: string
+          description: Shown exactly once upon device creation; persist using OS secure credential storage
+
+    UpdateDeviceRequest:
+      type: object
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        afk_threshold_sec:
+          type: ["integer", "null"]
+          minimum: 60
+          maximum: 3600
+
+    UserSettings:
+      type: object
+      required:
+        - timezone
+        - week_start_day
+        - capture_window_titles
+        - afk_threshold_sec
+        - focus_min_block_sec
+        - focus_grace_sec
+        - config_version
+      properties:
+        timezone:
+          type: string
+          description: Valid IANA timezone name (e.g., America/New_York, UTC)
+        week_start_day:
+          type: integer
+          minimum: 0
+          maximum: 6
+        capture_window_titles:
+          type: boolean
+        afk_threshold_sec:
+          type: integer
+          minimum: 60
+          maximum: 3600
+        focus_min_block_sec:
+          type: integer
+          minimum: 300
+        focus_grace_sec:
+          type: integer
+          minimum: 0
+          maximum: 600
+        config_version:
+          type: integer
+
+    UpdateUserSettingsRequest:
+      type: object
+      properties:
+        timezone:
+          type: string
+        week_start_day:
+          type: integer
+          minimum: 0
+          maximum: 6
+        capture_window_titles:
+          type: boolean
+        afk_threshold_sec:
+          type: integer
+          minimum: 60
+          maximum: 3600
+        focus_min_block_sec:
+          type: integer
+          minimum: 300
+        focus_grace_sec:
+          type: integer
+          minimum: 0
+          maximum: 600

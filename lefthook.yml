@@ -1,0 +1,20 @@
+pre-commit:
+  parallel: true
+  commands:
+    prettier:
+      glob: "*.{js,mjs,cjs,ts,tsx,json,yml,yaml,md}"
+      exclude: "(^|/)LICENSE$|(^|/)pnpm-lock\\.yaml$"
+      run: pnpm exec prettier --check {staged_files}
+    catalog-validate:
+      glob: "data/canonical-apps*.json"
+      run: pnpm run validate:catalog
+    cargo-fmt:
+      glob: "apps/windows-agent/**/*.rs"
+      run: cargo fmt --manifest-path apps/windows-agent/Cargo.toml --check
+    gitleaks:
+      run: gitleaks protect --staged --redact --verbose
+
+commit-msg:
+  commands:
+    commitlint:
+      run: pnpm exec commitlint --edit {1}

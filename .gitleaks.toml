@@ -1,0 +1,14 @@
+title = "Lumetir gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Allow documented CHANGE_ME placeholder values in .env.example only"
+condition = "AND"
+paths = [
+  '''^\.env\.example$''',
+]
+regexes = [
+  '''CHANGE_ME_[A-Z0-9_]+''',
+]

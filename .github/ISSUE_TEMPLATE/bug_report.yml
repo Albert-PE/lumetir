@@ -1,0 +1,64 @@
+name: Bug Report
+description: Report an unexpected bug or regression in Lumetir.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for reporting a bug. If this is a **security vulnerability**, do **not** open a public issue—follow `SECURITY.md` and use GitHub Security Advisories instead.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected Component
+      options:
+        - Backend API (NestJS / Drizzle)
+        - Windows Agent (Rust)
+        - Browser Extension (MV3)
+        - Web PWA (React / Vite)
+        - Canonical App Catalog
+        - Self-Hosting / Docker / CI
+        - Documentation
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Describe the Bug
+      description: A clear and concise description of what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Start '...'
+        2. Trigger '...'
+        3. Observe error '...'
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+      description: What you expected to happen instead.
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS: Windows 11 24H2 / Linux / macOS
+        - Browser (if applicable): Chrome 131 / Edge / Firefox
+        - Node / pnpm / Docker version:
+        - Lumetir version / commit SHA:
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant Logs or Screenshots
+      description: Paste sanitized logs only. Redact tokens, emails, and private window titles before submitting.
+      render: text

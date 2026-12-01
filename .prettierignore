@@ -1,0 +1,10 @@
+LICENSE
+pnpm-lock.yaml
+dist/
+build/
+target/
+coverage/
+node_modules/
+.git/
+*.min.js
+*.min.css

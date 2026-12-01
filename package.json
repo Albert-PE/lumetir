@@ -1,0 +1,36 @@
+{
+  "name": "lumetir",
+  "private": true,
+  "description": "Open-source, cross-platform, multi-user screen-time and active time-management platform",
+  "license": "AGPL-3.0-only",
+  "type": "module",
+  "packageManager": "pnpm@12.25.1",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "prepare": "node scripts/setup-hooks.mjs",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "validate:catalog": "node scripts/validate-catalog.mjs",
+    "lint:commits": "commitlint --from HEAD~1 --to HEAD",
+    "lint": "pnpm -r --if-present lint",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "test": "pnpm -r --if-present test",
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "agent:fmt": "cargo fmt --manifest-path apps/windows-agent/Cargo.toml --check",
+    "agent:clippy": "cargo clippy --manifest-path apps/windows-agent/Cargo.toml -- -D warnings",
+    "agent:test": "cargo test --manifest-path apps/windows-agent/Cargo.toml"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "^19.8.0",
+    "@commitlint/config-conventional": "^19.8.0",
+    "ajv": "^8.17.1",
+    "ajv-formats": "^3.0.1",
+    "lefthook": "^1.11.13",
+    "prettier": "^3.5.3"
+  }
+}

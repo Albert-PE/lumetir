@@ -1,0 +1,147 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-agent:
+    name: Build Windows Agent
+    runs-on: windows-latest
+    outputs:
+      built: ${{ steps.check.outputs.exists }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if Rust agent is scaffolded
+        id: check
+        shell: pwsh
+        run: |
+          if (Test-Path "apps/windows-agent/Cargo.toml") {
+            "exists=true" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            "exists=false" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+            Write-Host "apps/windows-agent/Cargo.toml not present; skipping Windows binary build."
+          }
+
+      - name: Setup Rust toolchain
+        if: steps.check.outputs.exists == 'true'
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        if: steps.check.outputs.exists == 'true'
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/windows-agent
+
+      - name: Build release binary
+        if: steps.check.outputs.exists == 'true'
+        shell: pwsh
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          cargo build --manifest-path apps/windows-agent/Cargo.toml --release
+          New-Item -ItemType Directory -Force -Path release-assets | Out-Null
+          Get-ChildItem -Path "apps/windows-agent/target/release" -Filter "*.exe" | ForEach-Object {
+            Copy-Item $_.FullName -Destination "release-assets/lumetir-windows-agent-$($env:TAG_NAME)-x86_64.exe"
+          }
+
+      - name: Upload Windows agent artifact
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-agent-release
+          path: release-assets/*
+          if-no-files-found: warn
+
+  build-browser-extension:
+    name: Build Browser Extension
+    runs-on: ubuntu-latest
+    outputs:
+      built: ${{ steps.check.outputs.exists }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check if browser extension is scaffolded
+        id: check
+        run: |
+          if [ -f "apps/browser-extension/package.json" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "apps/browser-extension/package.json not present; skipping extension bundle."
+          fi
+
+      - name: Setup pnpm
+        if: steps.check.outputs.exists == 'true'
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - name: Install and build browser extension
+        if: steps.check.outputs.exists == 'true'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --dir apps/browser-extension run build
+          mkdir -p release-assets
+          (cd apps/browser-extension/dist && zip -r "../../../release-assets/lumetir-browser-extension-${GITHUB_REF_NAME}.zip" .)
+
+      - name: Upload browser extension artifact
+        if: steps.check.outputs.exists == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-extension-release
+          path: release-assets/*
+          if-no-files-found: warn
+
+  publish-release:
+    name: Publish GitHub Release
+    needs:
+      - build-windows-agent
+      - build-browser-extension
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download Windows agent artifact
+        if: needs.build-windows-agent.outputs.built == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: windows-agent-release
+          path: dist-release
+
+      - name: Download browser extension artifact
+        if: needs.build-browser-extension.outputs.built == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: browser-extension-release
+          path: dist-release
+
+      - name: Generate SHA256SUMS.txt
+        run: |
+          mkdir -p dist-release
+          if [ -n "$(ls -A dist-release 2>/dev/null)" ]; then
+            (cd dist-release && sha256sum * > SHA256SUMS.txt)
+            cat dist-release/SHA256SUMS.txt
+          else
+            echo "No binary release assets produced for this tag."
+          fi
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: dist-release/*
+          fail_on_unmatched_files: false
