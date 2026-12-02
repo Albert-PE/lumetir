@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { generateOpaqueToken, sha256Hex, timingSafeEqualHex } from "./token-hash";
+import { generateOpaqueToken, mintOpaqueToken, sha256Hex, timingSafeEqualHex } from "./token-hash";
 
 describe("token-hash crypto primitives", () => {
   it("generates high-entropy opaque tokens with the requested prefix", () => {
@@ -41,5 +41,20 @@ describe("token-hash crypto primitives", () => {
     expect(timingSafeEqualHex("", "")).toBe(false);
     expect(timingSafeEqualHex("abc", "abc")).toBe(false);
     expect(timingSafeEqualHex("zzzz", "zzzz")).toBe(false);
+  });
+
+  it("mints a high-entropy opaque token paired with its exact SHA-256 hex digest", () => {
+    const mintedA = mintOpaqueToken("lmt_dev_");
+    const mintedB = mintOpaqueToken("lmt_dev_");
+
+    expect(mintedA.raw).toMatch(/^lmt_dev_[0-9a-f]{64}$/);
+    expect(mintedA.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(mintedA.sha256).toBe(sha256Hex(mintedA.raw));
+    expect(mintedA.raw).not.toBe(mintedB.raw);
+    expect(mintedA.sha256).not.toBe(mintedB.sha256);
+
+    const shortMinted = mintOpaqueToken("lmt_rt_", 16);
+    expect(shortMinted.raw).toMatch(/^lmt_rt_[0-9a-f]{32}$/);
+    expect(shortMinted.sha256).toBe(sha256Hex(shortMinted.raw));
   });
 });

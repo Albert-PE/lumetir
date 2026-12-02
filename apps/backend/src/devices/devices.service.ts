@@ -1,6 +1,6 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { generateOpaqueToken, sha256Hex } from "../common/crypto/token-hash";
+import { mintOpaqueToken } from "../common/crypto/token-hash";
 import { generateUuidV7 } from "../common/uuid";
 import { DRIZZLE_DB, type DrizzleDb } from "../database/database.module";
 import { devices, type PlatformType, userSettings } from "../database/schema";
@@ -46,8 +46,7 @@ export class DevicesService {
 
   async createDevice(userId: string, input: CreateDeviceRequest): Promise<CreateDeviceResponse> {
     const deviceId = generateUuidV7();
-    const apiToken = generateOpaqueToken(DEVICE_TOKEN_PREFIX);
-    const apiTokenHash = sha256Hex(apiToken);
+    const minted = mintOpaqueToken(DEVICE_TOKEN_PREFIX);
 
     const [created] = await this.db
       .insert(devices)
@@ -56,7 +55,7 @@ export class DevicesService {
         userId,
         name: input.name,
         platform: input.platform,
-        apiTokenHash,
+        apiTokenHash: minted.sha256,
         afkThresholdSec: input.afk_threshold_sec ?? null,
       })
       .returning({
@@ -71,7 +70,7 @@ export class DevicesService {
 
     return {
       device: this.toDeviceResponse(created),
-      api_token: apiToken,
+      api_token: minted.raw,
     };
   }
 
