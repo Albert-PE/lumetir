@@ -95,7 +95,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/AuthCredentialsRequest"
+              $ref: "#/components/schemas/LoginCredentialsRequest"
       responses:
         "200":
           description: Authenticated; sets HttpOnly refresh cookie and returns access token
@@ -103,6 +103,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
 
@@ -180,13 +182,21 @@ paths:
     get:
       tags: [Analytics]
       operationId: getAnalyticsSummary
-      summary: Get total deduplicated screen time, top apps/domains, and group breakdown for a date range
+      summary: Get deduplicated screen time, period comparison, adaptive time series, group breakdown, and consolidated items
       security:
         - BearerAuth: []
       parameters:
         - $ref: "#/components/parameters/FromDate"
         - $ref: "#/components/parameters/ToDate"
         - $ref: "#/components/parameters/DeviceIdQuery"
+        - $ref: "#/components/parameters/GroupIdQuery"
+        - $ref: "#/components/parameters/UncategorizedQuery"
+        - $ref: "#/components/parameters/CanonicalAppIdQuery"
+        - $ref: "#/components/parameters/SourceTypeQuery"
+        - $ref: "#/components/parameters/RawIdentifierQuery"
+        - $ref: "#/components/parameters/SummaryLimitQuery"
+        - $ref: "#/components/parameters/SummaryOffsetQuery"
+        - $ref: "#/components/parameters/SummarySearchQuery"
       responses:
         "200":
           description: Summary analytics payload
@@ -194,20 +204,30 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsSummaryResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/analytics/rhythm:
     get:
       tags: [Analytics]
       operationId: getAnalyticsRhythm
-      summary: Get group-based focus blocks, context switching metrics, timeline, and hourly heatmap
+      summary: Get group-based focus blocks, context switching metrics, hourly heatmap, and single-day activity timeline
       security:
         - BearerAuth: []
       parameters:
         - $ref: "#/components/parameters/FromDate"
         - $ref: "#/components/parameters/ToDate"
         - $ref: "#/components/parameters/DeviceIdQuery"
+        - $ref: "#/components/parameters/GroupIdQuery"
+        - $ref: "#/components/parameters/UncategorizedQuery"
+        - $ref: "#/components/parameters/CanonicalAppIdQuery"
+        - $ref: "#/components/parameters/SourceTypeQuery"
+        - $ref: "#/components/parameters/RawIdentifierQuery"
+        - $ref: "#/components/parameters/IncludeMicroSessionsQuery"
       responses:
         "200":
           description: Rhythm and focus analytics payload
@@ -215,8 +235,12 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AnalyticsRhythmResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
 
   /api/v1/analytics/goals-limits:
     get:
@@ -648,7 +672,7 @@ components:
       name: from
       in: query
       required: true
-      description: Inclusive start date in user timezone (YYYY-MM-DD)
+      description: Inclusive start date in user timezone (YYYY-MM-DD); must satisfy from <= to and inclusive span <= 366 days
       schema:
         type: string
         format: date
@@ -656,7 +680,7 @@ components:
       name: to
       in: query
       required: true
-      description: Inclusive end date in user timezone (YYYY-MM-DD)
+      description: Inclusive end date in user timezone (YYYY-MM-DD); must satisfy from <= to and inclusive span <= 366 days
       schema:
         type: string
         format: date
@@ -668,6 +692,84 @@ components:
       schema:
         type: string
         format: uuid
+    GroupIdQuery:
+      name: group_id
+      in: query
+      required: false
+      description: Optional application group UUID target filter (mutually exclusive with other target filters)
+      schema:
+        type: string
+        format: uuid
+    UncategorizedQuery:
+      name: uncategorized
+      in: query
+      required: false
+      description: Filter exclusively to uncategorized activity when "true" (mutually exclusive with other target filters)
+      schema:
+        type: string
+        enum: ["true", "false"]
+        default: "false"
+    CanonicalAppIdQuery:
+      name: canonical_app_id
+      in: query
+      required: false
+      description: Optional canonical application UUID target filter (mutually exclusive with other target filters)
+      schema:
+        type: string
+        format: uuid
+    SourceTypeQuery:
+      name: source_type
+      in: query
+      required: false
+      description: Source type target filter; must be provided together with raw_identifier (mutually exclusive with other target filters)
+      schema:
+        $ref: "#/components/schemas/SourceType"
+    RawIdentifierQuery:
+      name: raw_identifier
+      in: query
+      required: false
+      description: Raw identifier target filter (case-insensitive); must be provided together with source_type
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 512
+    SummaryLimitQuery:
+      name: limit
+      in: query
+      required: false
+      description: Page size for consolidated items[] (1..200, default 200)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 200
+        default: 200
+    SummaryOffsetQuery:
+      name: offset
+      in: query
+      required: false
+      description: Pagination offset for consolidated items[] (>= 0, default 0)
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 2147483647
+        default: 0
+    SummarySearchQuery:
+      name: search
+      in: query
+      required: false
+      description: Case-insensitive substring filter applied only to items[] (matches label or raw_identifier)
+      schema:
+        type: string
+        maxLength: 200
+    IncludeMicroSessionsQuery:
+      name: include_micro_sessions
+      in: query
+      required: false
+      description: Preserve < 15 second timeline blocks when "true" (default "false")
+      schema:
+        type: string
+        enum: ["true", "false"]
+        default: "false"
     GroupIdPath:
       name: groupId
       in: path
@@ -769,9 +871,23 @@ components:
         email:
           type: string
           format: email
+          maxLength: 320
         password:
           type: string
           minLength: 12
+          maxLength: 128
+
+    LoginCredentialsRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 320
+        password:
+          type: string
+          minLength: 1
           maxLength: 128
 
     UserProfile:
@@ -962,9 +1078,9 @@ components:
           items:
             $ref: "#/components/schemas/OtherDeviceUsageItem"
 
-    AnalyticsSummaryResponse:
+    AnalyticsPreviousPeriod:
       type: object
-      required: [from, to, total_active_sec, groups, top_items]
+      required: [from, to, total_active_sec, delta_sec, delta_pct]
       properties:
         from:
           type: string
@@ -975,48 +1091,148 @@ components:
         total_active_sec:
           type: integer
           minimum: 0
-          description: Deduplicated across devices via PostgreSQL tstzmultirange
-        groups:
-          type: array
-          items:
-            type: object
-            required: [group_id, name, color, is_focusable, total_sec]
-            properties:
-              group_id:
-                type: ["string", "null"]
-                format: uuid
-              name:
-                type: string
-              color:
-                type: string
-              is_focusable:
-                type: boolean
-              total_sec:
-                type: integer
-        top_items:
-          type: array
-          items:
-            type: object
-            required: [label, source_type, raw_identifier, total_sec]
-            properties:
-              canonical_app_id:
-                type: ["string", "null"]
-                format: uuid
-              label:
-                type: string
-              source_type:
-                $ref: "#/components/schemas/SourceType"
-              raw_identifier:
-                type: string
-              group_id:
-                type: ["string", "null"]
-                format: uuid
-              total_sec:
-                type: integer
+        delta_sec:
+          type: integer
+        delta_pct:
+          type: ["number", "null"]
+          description: Percentage change rounded to 1 decimal place, or null when previous total_active_sec is 0
 
-    AnalyticsRhythmResponse:
+    AnalyticsHourlyPoint:
       type: object
-      required: [from, to, focus_blocks, total_focus_sec, context_switches, hourly_heatmap]
+      required: [hour, active_sec]
+      properties:
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        active_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsDailyPoint:
+      type: object
+      required: [date, active_sec]
+      properties:
+        date:
+          type: string
+          format: date
+        active_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsGroupSummary:
+      type: object
+      required: [group_id, name, color, is_focusable, total_sec, raw_total_sec, overlap_sec]
+      properties:
+        group_id:
+          type: ["string", "null"]
+          format: uuid
+        name:
+          type: string
+        color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        is_focusable:
+          type: boolean
+        total_sec:
+          type: integer
+          minimum: 0
+        raw_total_sec:
+          type: integer
+          minimum: 0
+        overlap_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsDeviceBreakdown:
+      type: object
+      required: [device_id, device_name, platform, total_sec]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        device_name:
+          type: string
+        platform:
+          $ref: "#/components/schemas/PlatformType"
+        total_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsItemSummary:
+      type: object
+      required:
+        [
+          canonical_app_id,
+          label,
+          icon_slug,
+          source_type,
+          raw_identifier,
+          sources,
+          group_id,
+          group_name,
+          total_sec,
+          raw_total_sec,
+          overlap_sec,
+          by_device,
+        ]
+      properties:
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        label:
+          type: string
+        icon_slug:
+          type: ["string", "null"]
+        source_type:
+          oneOf:
+            - $ref: "#/components/schemas/SourceType"
+            - type: "null"
+        raw_identifier:
+          type: ["string", "null"]
+        sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/SourceType"
+        group_id:
+          type: ["string", "null"]
+          format: uuid
+        group_name:
+          type: string
+        total_sec:
+          type: integer
+          minimum: 0
+        raw_total_sec:
+          type: integer
+          minimum: 0
+        overlap_sec:
+          type: integer
+          minimum: 0
+        by_device:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsDeviceBreakdown"
+
+    AnalyticsSummaryResponse:
+      type: object
+      required:
+        [
+          from,
+          to,
+          timezone,
+          total_active_sec,
+          raw_total_sec,
+          overlap_sec,
+          previous_period,
+          hourly_breakdown,
+          daily_breakdown,
+          groups,
+          items,
+          total_items_count,
+          limit,
+          offset,
+          has_more,
+        ]
       properties:
         from:
           type: string
@@ -1024,44 +1240,219 @@ components:
         to:
           type: string
           format: date
+        timezone:
+          type: string
+        total_active_sec:
+          type: integer
+          minimum: 0
+          description: Deduplicated across devices via PostgreSQL tstzmultirange
+        raw_total_sec:
+          type: integer
+          minimum: 0
+          description: Sum of per-device deduplicated active seconds
+        overlap_sec:
+          type: integer
+          minimum: 0
+          description: Multi-device concurrent overlap seconds (max(0, raw_total_sec - total_active_sec))
+        previous_period:
+          $ref: "#/components/schemas/AnalyticsPreviousPeriod"
+        hourly_breakdown:
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/AnalyticsHourlyPoint"
+            - type: "null"
+          description: Zero-filled 24-hour breakdown (hours 0..23) when from == to; null when from < to
+        daily_breakdown:
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/AnalyticsDailyPoint"
+            - type: "null"
+          description: Zero-filled daily breakdown when from < to; null when from == to
+        groups:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsGroupSummary"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsItemSummary"
+        total_items_count:
+          type: integer
+          minimum: 0
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        offset:
+          type: integer
+          minimum: 0
+        has_more:
+          type: boolean
+
+    AnalyticsFocusBlock:
+      type: object
+      required: [group_id, group_name, group_color, started_at, ended_at, duration_sec]
+      properties:
+        group_id:
+          type: string
+          format: uuid
+        group_name:
+          type: string
+        group_color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        duration_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsHourlyHeatmapPoint:
+      type: object
+      required: [date, hour, active_sec]
+      properties:
+        date:
+          type: string
+          format: date
+        hour:
+          type: integer
+          minimum: 0
+          maximum: 23
+        active_sec:
+          type: integer
+          minimum: 1
+
+    AnalyticsTimelineBlock:
+      type: object
+      required:
+        [
+          canonical_app_id,
+          label,
+          icon_slug,
+          source_type,
+          raw_identifier,
+          window_title,
+          group_id,
+          group_name,
+          group_color,
+          started_at,
+          ended_at,
+          duration_sec,
+        ]
+      properties:
+        canonical_app_id:
+          type: ["string", "null"]
+          format: uuid
+        label:
+          type: string
+        icon_slug:
+          type: ["string", "null"]
+        source_type:
+          $ref: "#/components/schemas/SourceType"
+        raw_identifier:
+          type: string
+        window_title:
+          type: ["string", "null"]
+          description: Always null when user_settings.capture_window_titles is false
+        group_id:
+          type: ["string", "null"]
+          format: uuid
+        group_name:
+          type: string
+        group_color:
+          type: string
+          pattern: "^#[0-9A-Fa-f]{6}$"
+        started_at:
+          type: string
+          format: date-time
+        ended_at:
+          type: string
+          format: date-time
+        duration_sec:
+          type: integer
+          minimum: 0
+
+    AnalyticsTimelineLane:
+      type: object
+      required: [device_id, device_name, platform, blocks]
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        device_name:
+          type: string
+        platform:
+          $ref: "#/components/schemas/PlatformType"
+        blocks:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsTimelineBlock"
+
+    AnalyticsTimeline:
+      type: object
+      required: [date, include_micro_sessions, lanes]
+      properties:
+        date:
+          type: string
+          format: date
+        include_micro_sessions:
+          type: boolean
+        lanes:
+          type: array
+          items:
+            $ref: "#/components/schemas/AnalyticsTimelineLane"
+
+    AnalyticsRhythmResponse:
+      type: object
+      required:
+        [
+          from,
+          to,
+          timezone,
+          total_focus_sec,
+          longest_focus_block_sec,
+          context_switches,
+          focus_blocks,
+          hourly_heatmap,
+          timeline,
+        ]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        timezone:
+          type: string
         total_focus_sec:
           type: integer
+          minimum: 0
+        longest_focus_block_sec:
+          type: integer
+          minimum: 0
         context_switches:
           type: integer
+          minimum: 0
         focus_blocks:
           type: array
           items:
-            type: object
-            required: [group_id, group_name, started_at, ended_at, duration_sec]
-            properties:
-              group_id:
-                type: string
-                format: uuid
-              group_name:
-                type: string
-              started_at:
-                type: string
-                format: date-time
-              ended_at:
-                type: string
-                format: date-time
-              duration_sec:
-                type: integer
+            $ref: "#/components/schemas/AnalyticsFocusBlock"
         hourly_heatmap:
           type: array
           items:
-            type: object
-            required: [date, hour, active_sec]
-            properties:
-              date:
-                type: string
-                format: date
-              hour:
-                type: integer
-                minimum: 0
-                maximum: 23
-              active_sec:
-                type: integer
+            $ref: "#/components/schemas/AnalyticsHourlyHeatmapPoint"
+        timeline:
+          oneOf:
+            - $ref: "#/components/schemas/AnalyticsTimeline"
+            - type: "null"
+          description: Single-day device lane timeline when from == to; null when from < to
 
     AnalyticsGoalsLimitsResponse:
       type: object
