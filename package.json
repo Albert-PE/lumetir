@@ -26,7 +26,7 @@
     "agent:test": "cargo test --manifest-path apps/windows-agent/Cargo.toml"
   },
   "devDependencies": {
-    "@commitlint/cli": "^19.8.0",
+    "@commitlint/cli": "^21.3.0",
     "@commitlint/config-conventional": "^19.8.0",
     "ajv": "^8.17.1",
     "ajv-formats": "^3.0.1",
