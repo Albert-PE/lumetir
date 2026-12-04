@@ -74,6 +74,7 @@ export class AuthController {
   @ApiOkResponse({
     description: "Authenticated; sets HttpOnly refresh cookie and returns access token",
   })
+  @ApiBadRequestResponse({ description: "Validation or schema error" })
   @ApiUnauthorizedResponse({ description: "Invalid credentials" })
   async login(
     @Body(new ZodValidationPipe(loginRequestSchema)) body: LoginRequest,
